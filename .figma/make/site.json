@@ -1,1 +1,10 @@
-{}
+{
+  "description": "Helps employees create, review, and organize Product Knowledge documents with structured product forms, reusable prompt templates, and a searchable library.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
