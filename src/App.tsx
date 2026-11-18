@@ -1,6 +1,17 @@
-import { FormEvent, ReactNode, useMemo, useState } from "react";
+import { ChangeEvent, ReactNode, useMemo, useRef, useState } from "react";
 
-type Page = "dashboard" | "create" | "generator" | "library" | "review" | "templates" | "settings";
+type Page =
+  | "dashboard"
+  | "upload"
+  | "validation"
+  | "generation"
+  | "review"
+  | "download"
+  | "library"
+  | "history"
+  | "templates"
+  | "settings";
+
 type IconName =
   | "grid"
   | "plus"
@@ -14,18 +25,21 @@ type IconName =
   | "file"
   | "clock"
   | "check"
-  | "copy"
-  | "refresh"
   | "edit"
   | "filter"
   | "chevron"
   | "info"
   | "save"
-  | "external"
   | "more"
-  | "user";
+  | "user"
+  | "upload"
+  | "trash"
+  | "download"
+  | "warning"
+  | "lock"
+  | "calendar";
 
-const paths: Record<IconName, ReactNode> = {
+const iconPaths: Record<IconName, ReactNode> = {
   grid: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -34,11 +48,7 @@ const paths: Record<IconName, ReactNode> = {
       <rect x="14" y="14" width="7" height="7" rx="1" />
     </>
   ),
-  plus: (
-    <>
-      <path d="M12 5v14M5 12h14" />
-    </>
-  ),
+  plus: <path d="M12 5v14M5 12h14" />,
   library: (
     <>
       <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
@@ -60,7 +70,7 @@ const paths: Record<IconName, ReactNode> = {
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 9 19.37a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15 1.7 1.7 0 0 0 3.08 14H3v-4h.08A1.7 1.7 0 0 0 4.63 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.63h.01A1.7 1.7 0 0 0 10 3.08V3h4v.08A1.7 1.7 0 0 0 15 4.63a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.37 9v.01A1.7 1.7 0 0 0 20.92 10H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34A1.7 1.7 0 0 0 14 20.93V21h-4v-.08A1.7 1.7 0 0 0 9 19.37a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15 1.7 1.7 0 0 0 3.08 14H3v-4h.08A1.7 1.7 0 0 0 4.63 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.63 1.7 1.7 0 0 0 10 3.08V3h4v.08A1.7 1.7 0 0 0 15 4.63a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.37 9 1.7 1.7 0 0 0 20.92 10H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z" />
     </>
   ),
   search: (
@@ -91,39 +101,15 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M12 7v5l3 2" />
     </>
   ),
-  check: (
-    <>
-      <path d="m5 12 4 4L19 6" />
-    </>
-  ),
-  copy: (
-    <>
-      <rect x="8" y="8" width="12" height="12" rx="2" />
-      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-    </>
-  ),
-  refresh: (
-    <>
-      <path d="M20 7h-5V2" />
-      <path d="M20 7a9 9 0 1 0 1 8" />
-    </>
-  ),
+  check: <path d="m5 12 4 4L19 6" />,
   edit: (
     <>
       <path d="M12 20h9" />
       <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
     </>
   ),
-  filter: (
-    <>
-      <path d="M4 5h16M7 12h10M10 19h4" />
-    </>
-  ),
-  chevron: (
-    <>
-      <path d="m9 18 6-6-6-6" />
-    </>
-  ),
+  filter: <path d="M4 5h16M7 12h10M10 19h4" />,
+  chevron: <path d="m9 18 6-6-6-6" />,
   info: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -134,12 +120,6 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
       <path d="M17 21v-8H7v8M7 3v5h8" />
-    </>
-  ),
-  external: (
-    <>
-      <path d="M15 3h6v6M10 14 21 3" />
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
     </>
   ),
   more: (
@@ -153,6 +133,41 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 16V4M7 9l5-5 5 5" />
+      <path d="M5 20h14" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 4v12M7 11l5 5 5-5" />
+      <path d="M5 20h14" />
+    </>
+  ),
+  warning: (
+    <>
+      <path d="M12 3 2.5 20h19L12 3Z" />
+      <path d="M12 9v4M12 17h.01" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="10" width="14" height="11" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 10h18" />
     </>
   ),
 };
@@ -179,114 +194,8 @@ function Icon({
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {paths[name]}
+      {iconPaths[name]}
     </svg>
-  );
-}
-
-const navItems: { page: Page; label: string; icon: IconName }[] = [
-  { page: "dashboard", label: "Dashboard", icon: "grid" },
-  { page: "create", label: "Create New PK", icon: "plus" },
-  { page: "library", label: "PK Library", icon: "library" },
-  { page: "review", label: "PK Review", icon: "review" },
-  { page: "templates", label: "Prompt Templates", icon: "sparkles" },
-  { page: "settings", label: "Settings", icon: "settings" },
-];
-
-const libraryRows = [
-  {
-    name: "BuildPro Portland Cement Type I",
-    category: "Cement",
-    created: "May 12, 2025",
-    updated: "Jun 18, 2025",
-    status: "Completed",
-  },
-  {
-    name: "LumiStone Porcelain Tile 60×60",
-    category: "Ceramic",
-    created: "Jun 02, 2025",
-    updated: "Jun 17, 2025",
-    status: "Pending Review",
-  },
-  {
-    name: "AquaFlow PVC Pressure Pipe PN10",
-    category: "Pipe",
-    created: "Jun 11, 2025",
-    updated: "Jun 16, 2025",
-    status: "Draft",
-  },
-  {
-    name: "Duracem Masonry Cement",
-    category: "Cement",
-    created: "Apr 24, 2025",
-    updated: "Jun 12, 2025",
-    status: "Completed",
-  },
-  {
-    name: "TerraClay Roof Tile Classic",
-    category: "Ceramic",
-    created: "May 29, 2025",
-    updated: "Jun 08, 2025",
-    status: "Needs Revision",
-  },
-  {
-    name: "HydroCore HDPE Pipe 110mm",
-    category: "Pipe",
-    created: "May 20, 2025",
-    updated: "Jun 05, 2025",
-    status: "Completed",
-  },
-];
-
-const recent = libraryRows.slice(0, 4);
-const templates = [
-  {
-    name: "Cement Product Knowledge – Standard",
-    category: "Cement",
-    desc: "Creates structured PK covering composition, strength, standards, applications, and handling guidance.",
-    updated: "Jun 14, 2025",
-  },
-  {
-    name: "Ceramic Product Knowledge – Standard",
-    category: "Ceramic",
-    desc: "Generates clear product knowledge for tiles, sanitary ware, finishes, and installation use cases.",
-    updated: "Jun 08, 2025",
-  },
-  {
-    name: "Pipe Product Knowledge – Technical",
-    category: "Pipe",
-    desc: "Focuses on dimensions, pressure ratings, connections, compliance, and installation environments.",
-    updated: "May 30, 2025",
-  },
-];
-
-const productDefaults = {
-  name: "AquaFlow PVC Pressure Pipe PN10",
-  category: "Pipe",
-  brand: "AquaFlow",
-  sku: "AFP-PVC-110-PN10",
-  material: "Unplasticized Polyvinyl Chloride (uPVC)",
-  dimensions: "110 mm OD × 4.2 mm wall, 6 m length",
-  color: "Dark gray",
-  weight: "8.7 kg per length",
-  specs: "Nominal pressure: 10 bar\nStandard: ISO 1452\nConnection: Solvent cement socket",
-  function:
-    "Conveys potable water and pressurized fluids in residential, commercial, and agricultural systems.",
-  benefits:
-    "Corrosion resistant, lightweight, low maintenance, smooth internal surface for efficient flow.",
-  applications:
-    "Water distribution, irrigation networks, building services, and industrial process lines.",
-  notes:
-    "Store horizontally under cover. Follow local installation requirements and use compatible fittings.",
-  source: "AquaFlow Technical Data Sheet AFP-PVC-PN10, Rev. 3 (2025)",
-};
-
-function Badge({ status }: { status: string }) {
-  return (
-    <span className={`badge badge-${status.toLowerCase().replaceAll(" ", "-")}`}>
-      <span className="badge-dot" />
-      {status}
-    </span>
   );
 }
 
@@ -295,20 +204,40 @@ function Button({
   variant = "primary",
   icon,
   onClick,
+  disabled,
   type = "button",
-  disabled = false,
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary" | "danger" | "ghost";
   icon?: IconName;
   onClick?: () => void;
-  type?: "button" | "submit";
   disabled?: boolean;
+  type?: "button" | "submit";
 }) {
   return (
-    <button className={`btn btn-${variant}`} onClick={onClick} type={type} disabled={disabled}>
-      {icon && <Icon name={icon} size={16} />} {children}
+    <button className={`btn btn-${variant}`} onClick={onClick} disabled={disabled} type={type}>
+      {icon && <Icon name={icon} size={16} />}
+      {children}
     </button>
+  );
+}
+
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <section className={`card ${className}`}>{children}</section>;
+}
+
+function Badge({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "success" | "warning" | "danger" | "neutral" | "info";
+}) {
+  return (
+    <span className={`state-badge state-${tone}`}>
+      <span />
+      {children}
+    </span>
   );
 }
 
@@ -332,86 +261,147 @@ function PageHeading({
   );
 }
 
-function Field({
-  label,
-  required,
-  helper,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  helper?: string;
-  children: ReactNode;
-}) {
+const workflow = [
+  "Unggah Fact Sheet",
+  "Validasi Data",
+  "Generate PK",
+  "Review 37 Bagian",
+  "Setujui & Unduh",
+];
+
+function WorkflowBar({ active }: { active: number }) {
   return (
-    <label className="field">
-      <span>
-        {label}
-        {required && <b> *</b>}
-      </span>
-      {children}
-      {helper && <small>{helper}</small>}
-    </label>
+    <div className="workflow-bar">
+      {workflow.map((label, index) => (
+        <div
+          className={`flow-item ${index < active ? "done" : ""} ${index === active ? "active" : ""}`}
+          key={label}
+        >
+          <span>{index < active ? <Icon name="check" size={13} /> : index + 1}</span>
+          <b>{label}</b>
+          {index < workflow.length - 1 && <i />}
+        </div>
+      ))}
+    </div>
   );
 }
 
-function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`card ${className}`}>{children}</section>;
-}
+const sections = [
+  "Klasifikasi Fakta & Tingkat Kepercayaan",
+  "Executive Summary",
+  "Identitas Produk & Nomenklatur",
+  "Sinonim, Alias & Typo Mapping",
+  "Spesifikasi Teknis",
+  "Varian & Panduan Pemilihan",
+  "Packaging & Logistik",
+  "Data Dinamis (Ambil dari Sistem)",
+  "Data Gaps (Kesenjangan Data)",
+  "Deskripsi Produk Lengkap",
+  "Fungsi Utama & Prinsip Kerja",
+  "Keunggulan Produk & Batasan",
+  "Target Persona",
+  "Kendala & Pain Points",
+  "Trigger Words (Kata Kunci Pemicu)",
+  "Cara Penggunaan & Best Practice",
+  "Perawatan & Penyimpanan",
+  "Keselamatan & Alat Pelindung Diri (APD)",
+  "Batasan & Salah Pakai",
+  "Troubleshooting & Penanganan Masalah",
+  "Decision Tree & Recommendation Matrix",
+  "Intent Mapping & Entity Extraction",
+  "FAQ",
+  "Objection Handling",
+  "Cross-sell (Produk Pelengkap)",
+  "Sales Playbook",
+  "Script WhatsApp - Edukatif Singkat",
+  "Script WhatsApp - Berdasarkan Masalah",
+  "Script WhatsApp - Toko Bangunan",
+  "Script WhatsApp - Kontraktor/Proyek",
+  "Script WhatsApp - Follow-up & Reaktivasi",
+  "Script Telemarketing",
+  "Contoh Percakapan Lengkap",
+  "Contoh Percakapan Kasus Sulit",
+  "AI Response Rules & Negative Knowledge",
+  "Escalation & Human Handoff",
+  "Glossary & Quick Reference",
+];
 
-function Dashboard({ go }: { go: (p: Page) => void }) {
-  const stats = [
-    {
-      label: "Total Product Knowledge",
-      value: "128",
-      change: "+12 this month",
-      icon: "file" as IconName,
-      tone: "blue",
-    },
-    {
-      label: "Draft PK",
-      value: "18",
-      change: "4 updated today",
-      icon: "edit" as IconName,
-      tone: "slate",
-    },
-    {
-      label: "Completed PK",
-      value: "96",
-      change: "+8 this month",
-      icon: "check" as IconName,
-      tone: "green",
-    },
-    {
-      label: "Pending Review",
-      value: "14",
-      change: "Needs your attention",
-      icon: "clock" as IconName,
-      tone: "amber",
-    },
-  ];
+const documents = [
+  {
+    name: "PK AquaFlow PVC Pressure Pipe PN10",
+    product: "AquaFlow PVC Pressure Pipe PN10",
+    uploaded: "18 Jun 2025",
+    version: "v1.2",
+    status: "Menunggu Approval",
+    validation: "Perlu review",
+    progress: 100,
+  },
+  {
+    name: "PK BuildPro Portland Cement Type I",
+    product: "BuildPro Portland Cement Type I",
+    uploaded: "16 Jun 2025",
+    version: "v2.0",
+    status: "Disetujui",
+    validation: "Tervalidasi",
+    progress: 100,
+  },
+  {
+    name: "PK LumiStone Porcelain Tile 60×60",
+    product: "LumiStone Porcelain Tile 60×60",
+    uploaded: "14 Jun 2025",
+    version: "v1.0",
+    status: "Validasi Data",
+    validation: "2 konflik",
+    progress: 34,
+  },
+  {
+    name: "PK HydroCore HDPE Pipe 110mm",
+    product: "HydroCore HDPE Pipe 110mm",
+    uploaded: "10 Jun 2025",
+    version: "v1.1",
+    status: "Disetujui",
+    validation: "Tervalidasi",
+    progress: 100,
+  },
+  {
+    name: "PK TerraClay Roof Tile Classic",
+    product: "TerraClay Roof Tile Classic",
+    uploaded: "08 Jun 2025",
+    version: "v0.8",
+    status: "Draft Review",
+    validation: "4 data kosong",
+    progress: 82,
+  },
+];
+
+function Dashboard({ go }: { go: (page: Page) => void }) {
   return (
     <>
       <div className="welcome">
         <div>
           <span className="eyebrow">PRODUCT KNOWLEDGE WORKSPACE</span>
-          <h1>Welcome to PK Studio!</h1>
-          <p>Create, review, and manage Product Knowledge efficiently.</p>
+          <h1>Selamat datang di PK Studio</h1>
+          <p>Buat dokumen PK terstruktur dari satu Product Fact Sheet.</p>
         </div>
-        <Button icon="plus" onClick={() => go("create")}>
-          Create New PK
+        <Button icon="plus" onClick={() => go("upload")}>
+          Buat PK Baru
         </Button>
       </div>
       <div className="stats-grid">
-        {stats.map((s) => (
-          <Card key={s.label} className="stat-card">
-            <div className={`stat-icon ${s.tone}`}>
-              <Icon name={s.icon} />
+        {[
+          ["Total Dokumen PK", "128", "12 dibuat bulan ini", "file"],
+          ["Menunggu Validasi", "7", "Perlu perhatian Anda", "warning"],
+          ["Dalam Review", "14", "5 siap disetujui", "review"],
+          ["PK Disetujui", "96", "8 selesai bulan ini", "check"],
+        ].map(([label, value, note, icon]) => (
+          <Card className="stat-card" key={label}>
+            <div className="stat-icon blue">
+              <Icon name={icon as IconName} />
             </div>
             <div>
-              <p>{s.label}</p>
-              <strong>{s.value}</strong>
-              <small>{s.change}</small>
+              <p>{label}</p>
+              <strong>{value}</strong>
+              <small>{note}</small>
             </div>
           </Card>
         ))}
@@ -419,14 +409,14 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
       <Card>
         <div className="card-header">
           <div>
-            <h2>Recent activity</h2>
-            <p>Your most recently created and updated documents.</p>
+            <h2>Aktivitas generasi terbaru</h2>
+            <p>Status unggahan, validasi, dan persetujuan PK terbaru.</p>
           </div>
-          <button className="text-button" onClick={() => go("library")}>
-            View all PK <Icon name="arrow" size={15} />
+          <button className="text-button" onClick={() => go("history")}>
+            Lihat semua riwayat <Icon name="arrow" size={15} />
           </button>
         </div>
-        <DataTable rows={recent} go={go} />
+        <DocumentTable rows={documents.slice(0, 4)} go={go} compact />
       </Card>
       <div className="workflow-card">
         <div className="workflow-intro">
@@ -434,68 +424,883 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
             <Icon name="sparkles" />
           </span>
           <div>
-            <h3>Your PK workflow</h3>
-            <p>A guided process designed for quality and control.</p>
+            <h3>Alur PK Studio</h3>
+            <p>Satu sumber, 37 bagian, dengan kontrol manusia.</p>
           </div>
         </div>
-        {["Product input", "Generate prompt", "Use with AI", "Human review", "Save to library"].map(
-          (x, i) => (
-            <div className="workflow-step" key={x}>
-              <b>{i + 1}</b>
-              <span>{x}</span>
-              {i < 4 && <Icon name="chevron" size={14} />}
-            </div>
-          ),
-        )}
+        {workflow.map((item, i) => (
+          <div className="workflow-step" key={item}>
+            <b>{i + 1}</b>
+            <span>{item}</span>
+            {i < 4 && <Icon name="chevron" size={14} />}
+          </div>
+        ))}
       </div>
     </>
   );
 }
 
-function DataTable({
+function UploadPage({
+  go,
+  file,
+  setFile,
+}: {
+  go: (page: Page) => void;
+  file: { name: string; size: string } | null;
+  setFile: (file: { name: string; size: string } | null) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const picked = event.target.files?.[0];
+    if (!picked) return;
+    const extension = picked.name.split(".").pop()?.toLowerCase();
+    if (extension !== "docx" && extension !== "md") return;
+    setFile({ name: picked.name, size: `${(picked.size / 1024).toFixed(1)} KB` });
+  };
+  return (
+    <>
+      <PageHeading
+        title="Buat Product Knowledge Baru"
+        description="Mulai dengan mengunggah Product Fact Sheet yang sudah diisi."
+        action={
+          <div className="step-pill">
+            <span>LANGKAH 1 DARI 5</span>
+            <b>Unggah Fact Sheet</b>
+          </div>
+        }
+      />
+      <WorkflowBar active={0} />
+      <div className="upload-layout">
+        <Card className="upload-card">
+          <div className="upload-title">
+            <span>
+              <Icon name="upload" />
+            </span>
+            <div>
+              <h2>Unggah Product Fact Sheet</h2>
+              <p>Hanya dokumen TEMPLATE-1-lembar-fakta yang diperlukan.</p>
+            </div>
+          </div>
+          {!file ? (
+            <button className="drop-zone" onClick={() => inputRef.current?.click()}>
+              <span>
+                <Icon name="upload" size={22} />
+              </span>
+              <strong>Pilih file atau letakkan di area ini</strong>
+              <p>Format DOCX atau Markdown (.md), maksimal 10 MB</p>
+              <small>Pilih Product Fact Sheet</small>
+            </button>
+          ) : (
+            <div className="uploaded-file">
+              <span className="file-tile">
+                <Icon name="file" />
+              </span>
+              <div>
+                <strong>{file.name}</strong>
+                <p>{file.size} · DOCX</p>
+                <Badge tone="success">Siap divalidasi</Badge>
+              </div>
+              <div className="file-actions">
+                <button onClick={() => inputRef.current?.click()}>
+                  <Icon name="upload" size={15} /> Ganti
+                </button>
+                <button onClick={() => setFile(null)}>
+                  <Icon name="trash" size={15} /> Hapus
+                </button>
+              </div>
+            </div>
+          )}
+          <input
+            ref={inputRef}
+            className="hidden-input"
+            type="file"
+            accept=".docx,.md"
+            onChange={handleFile}
+          />
+          <div className="prototype-callout">
+            <Icon name="info" />
+            <div>
+              <strong>State prototipe</strong>
+              <p>
+                Antarmuka ini mensimulasikan pembacaan file. Belum ada proses ekstraksi dokumen atau
+                layanan AI yang terhubung.
+              </p>
+            </div>
+          </div>
+          <div className="form-actions">
+            <Button variant="secondary" onClick={() => go("dashboard")}>
+              Batal
+            </Button>
+            <Button icon="arrow" disabled={!file} onClick={() => go("validation")}>
+              Lanjut ke Validasi
+            </Button>
+          </div>
+        </Card>
+        <aside className="upload-side">
+          <Card>
+            <span className="side-icon">
+              <Icon name="lock" />
+            </span>
+            <h2>Template PK sudah tersedia</h2>
+            <p>
+              PK Studio selalu menggunakan <b>TEMPLATE-2-PK-37-BAGIAN</b> sebagai struktur output
+              tetap.
+            </p>
+            <ul>
+              <li>
+                <Icon name="check" size={14} /> Tidak perlu unggah template PK
+              </li>
+              <li>
+                <Icon name="check" size={14} /> 37 bagian dalam urutan baku
+              </li>
+              <li>
+                <Icon name="check" size={14} /> Dikelola khusus administrator
+              </li>
+            </ul>
+          </Card>
+          <Card className="fact-sheet-guide">
+            <h2>Isi Fact Sheet</h2>
+            <p>
+              Dokumen sumber mencakup 10 kelompok informasi produk, termasuk sumber wajib dan data
+              yang belum ditemukan.
+            </p>
+            <div>
+              <span>10</span>
+              <small>bagian terstruktur</small>
+            </div>
+          </Card>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+const initialFacts = [
+  {
+    title: "Identitas",
+    value:
+      "AquaFlow PVC Pressure Pipe PN10\nSKU pada header: AFP-PVC-110-PN10\nSKU pada tabel: AFP-PVC-P110-10",
+    status: "Konflik informasi",
+    tone: "danger" as const,
+  },
+  {
+    title: "Deskripsi",
+    value:
+      "Pipa uPVC untuk distribusi air bertekanan pada bangunan, irigasi, dan fasilitas komersial.",
+    status: "Lengkap",
+    tone: "success" as const,
+  },
+  {
+    title: "Ukuran / Varian",
+    value: "Diameter luar 110 mm · panjang 6 m · warna abu-abu gelap",
+    status: "Lengkap",
+    tone: "success" as const,
+  },
+  {
+    title: "Kemasan & Satuan Jual",
+    value: "Dijual per batang, panjang 6 meter. Informasi bundle: BELUM DIKETAHUI.",
+    status: "Tidak lengkap",
+    tone: "warning" as const,
+  },
+  {
+    title: "Aplikasi / Untuk Apa Dipakai",
+    value: "Distribusi air bersih, jaringan irigasi, dan building services.",
+    status: "Lengkap",
+    tone: "success" as const,
+  },
+  {
+    title: "Spesifikasi Teknis",
+    value: "Tekanan nominal: 10 bar\nKetebalan dinding: 4,2 mm\nStandar produk: ISO 1452",
+    status: "Perlu review manusia",
+    tone: "info" as const,
+  },
+  {
+    title: "Keunggulan",
+    value: "Tahan korosi, ringan, permukaan internal halus, dan perawatan rendah.",
+    status: "Lengkap",
+    tone: "success" as const,
+  },
+  {
+    title: "Pertanyaan yang Mungkin Ditanyakan Customer",
+    value: "Apakah aman untuk air minum? Fitting apa yang kompatibel? Berapa radius tekuk?",
+    status: "Lengkap",
+    tone: "success" as const,
+  },
+  {
+    title: "SUMBER — WAJIB DIISI",
+    value: "AquaFlow Technical Data Sheet AFP-PVC-PN10, Rev. 3 (2025), halaman 2–4.",
+    status: "Lengkap",
+    tone: "success" as const,
+  },
+  {
+    title: "Data yang Tidak Ketemu",
+    value: "Sertifikasi air minum, suhu operasi maksimum, jumlah batang per bundle.",
+    status: "Perlu review manusia",
+    tone: "info" as const,
+  },
+];
+
+function ValidationPage({ go }: { go: (page: Page) => void }) {
+  const [facts, setFacts] = useState(initialFacts);
+  const [conflictConfirmed, setConflictConfirmed] = useState(false);
+  const update = (index: number, value: string) =>
+    setFacts(facts.map((fact, i) => (i === index ? { ...fact, value } : fact)));
+  return (
+    <>
+      <PageHeading
+        title="Validasi Product Fact Sheet"
+        description="Periksa dan koreksi informasi yang disimulasikan telah diekstrak sebelum generasi."
+        action={
+          <div className="step-pill">
+            <span>LANGKAH 2 DARI 5</span>
+            <b>Validasi Data</b>
+          </div>
+        }
+      />
+      <WorkflowBar active={1} />
+      <div className="conflict-alert">
+        <Icon name="warning" />
+        <div>
+          <strong>Konflik identitas produk ditemukan</strong>
+          <p>
+            Dua kode SKU berbeda ditemukan: <b>AFP-PVC-110-PN10</b> dan <b>AFP-PVC-P110-10</b>.
+            Sistem tidak memilih salah satu secara otomatis. Koreksi data dan konfirmasi keputusan
+            Anda.
+          </p>
+        </div>
+        <Badge tone="danger">Wajib ditinjau</Badge>
+      </div>
+      <div className="validation-summary">
+        <Card>
+          <strong>7</strong>
+          <span>Bagian lengkap</span>
+        </Card>
+        <Card>
+          <strong>1</strong>
+          <span>Tidak lengkap</span>
+        </Card>
+        <Card>
+          <strong>1</strong>
+          <span>Konflik</span>
+        </Card>
+        <Card>
+          <strong>2</strong>
+          <span>Perlu review</span>
+        </Card>
+      </div>
+      <div className="validation-layout">
+        <div className="fact-list">
+          {facts.map((fact, index) => (
+            <Card className="fact-card" key={fact.title}>
+              <div className="fact-head">
+                <div>
+                  <span>{String(index + 1).padStart(2, "0")}</span>
+                  <h2>{fact.title}</h2>
+                </div>
+                <Badge tone={fact.tone}>{fact.status}</Badge>
+              </div>
+              <textarea
+                value={fact.value}
+                onChange={(event) => update(index, event.target.value)}
+                rows={fact.value.includes("\n") ? 4 : 3}
+              />
+              <div className="fact-source">
+                <Icon name={index === 0 ? "warning" : "file"} size={14} />
+                <span>
+                  {index === 0
+                    ? "Konflik ditemukan pada header dan tabel Identitas."
+                    : index === 8
+                      ? "Referensi sumber dipertahankan untuk fakta teknis."
+                      : "Diekstrak dari TEMPLATE-1-lembar-fakta."}
+                </span>
+                <button>
+                  <Icon name="edit" size={13} /> Koreksi
+                </button>
+              </div>
+            </Card>
+          ))}
+        </div>
+        <aside className="validation-side">
+          <Card>
+            <h2>Aturan validasi</h2>
+            <div className="rule-list">
+              <p>
+                <Icon name="check" />
+                Data tidak diketahui ditulis <b>BELUM DIKETAHUI</b>.
+              </p>
+              <p>
+                <Icon name="check" />
+                Fakta teknis harus mempertahankan sumber.
+              </p>
+              <p>
+                <Icon name="check" />
+                Harga dan stok tidak dimasukkan ke dokumen PK.
+              </p>
+              <p>
+                <Icon name="check" />
+                Konten turunan dibedakan dari fakta terverifikasi.
+              </p>
+            </div>
+          </Card>
+          <Card className="confirm-card">
+            <label>
+              <input
+                type="checkbox"
+                checked={conflictConfirmed}
+                onChange={(event) => setConflictConfirmed(event.target.checked)}
+              />
+              <span>
+                <Icon name="check" size={14} />
+              </span>
+              <div>
+                <strong>Saya sudah memeriksa konflik</strong>
+                <p>Perubahan dan sumber telah dikonfirmasi secara manual.</p>
+              </div>
+            </label>
+          </Card>
+          <div className="prototype-callout">
+            <Icon name="info" />
+            <div>
+              <strong>Simulasi validasi</strong>
+              <p>Data contoh ini tidak benar-benar dibaca dari file yang Anda unggah.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <div className="sticky-actions">
+        <Button variant="secondary" onClick={() => go("upload")}>
+          Kembali
+        </Button>
+        <div>
+          <Button variant="secondary" icon="save">
+            Simpan Draft
+          </Button>
+          <Button icon="sparkles" disabled={!conflictConfirmed} onClick={() => go("generation")}>
+            Generate PK
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function GenerationPage({ go }: { go: (page: Page) => void }) {
+  const [complete, setComplete] = useState(false);
+  const stages = [
+    "Membaca Fact Sheet",
+    "Mengekstrak Informasi Produk",
+    "Memvalidasi Sumber dan Data Kosong",
+    "Memetakan Informasi ke Bagian PK",
+    "Menghasilkan Dokumen PK",
+    "Menyiapkan Review",
+  ];
+  return (
+    <>
+      <PageHeading
+        title="Generasi Product Knowledge"
+        description="Simulasi pemetaan data ke template PK tetap."
+        action={
+          <div className="step-pill">
+            <span>LANGKAH 3 DARI 5</span>
+            <b>Generate PK</b>
+          </div>
+        }
+      />
+      <WorkflowBar active={2} />
+      <div className="generation-layout">
+        <Card className="generation-main">
+          <div className={`generation-orb ${complete ? "complete" : ""}`}>
+            <Icon name={complete ? "check" : "sparkles"} size={28} />
+          </div>
+          <Badge tone="info">MODE PROTOTIPE</Badge>
+          <h2>{complete ? "Simulasi generasi selesai" : "Dokumen PK sedang disiapkan"}</h2>
+          <p>
+            Struktur menggunakan template bawaan <b>TEMPLATE-2-PK-37-BAGIAN</b>. Tidak ada AI atau
+            layanan eksternal yang dipanggil.
+          </p>
+          <div className="generation-progress">
+            <i className={complete ? "finished" : ""} />
+          </div>
+          <strong className="progress-label">{complete ? "100%" : "68%"} selesai</strong>
+          <div className="stage-list">
+            {stages.map((stage, index) => {
+              const done = complete || index < 4;
+              const active = !complete && index === 4;
+              return (
+                <div className={done ? "done" : active ? "active" : ""} key={stage}>
+                  <span>{done ? <Icon name="check" size={14} /> : index + 1}</span>
+                  <div>
+                    <strong>{stage}</strong>
+                    <small>{done ? "Selesai" : active ? "Dalam simulasi…" : "Menunggu"}</small>
+                  </div>
+                  {active && <i />}
+                </div>
+              );
+            })}
+          </div>
+          <div className="generation-actions">
+            {!complete ? (
+              <Button icon="sparkles" onClick={() => setComplete(true)}>
+                Selesaikan Simulasi
+              </Button>
+            ) : (
+              <Button icon="arrow" onClick={() => go("review")}>
+                Buka Review 37 Bagian
+              </Button>
+            )}
+          </div>
+        </Card>
+        <aside className="generation-side">
+          <Card>
+            <div className="template-lock">
+              <Icon name="lock" />
+            </div>
+            <span>TEMPLATE SISTEM</span>
+            <h2>TEMPLATE-2-PK-37-BAGIAN</h2>
+            <p>Versi 3.7 · Aktif</p>
+            <hr />
+            <div>
+              <span>Struktur output</span>
+              <b>37 bagian tetap</b>
+            </div>
+            <div>
+              <span>Sumber input</span>
+              <b>1 Fact Sheet</b>
+            </div>
+            <div>
+              <span>Pengaturan user</span>
+              <b>Tidak diperlukan</b>
+            </div>
+          </Card>
+          <div className="review-warning">
+            <Icon name="review" />
+            <div>
+              <strong>Validasi manusia tetap wajib</strong>
+              <p>Hasil simulasi harus diperiksa dan disetujui sebelum dapat diunduh.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+const sampleContents = sections.map((section, index) => {
+  if (index === 7)
+    return "Harga dan stok: diambil dari sistem ERP saat dibutuhkan. Nilai tidak disimpan di dokumen PK.";
+  if (index === 8)
+    return "BELUM DIKETAHUI:\n• Sertifikasi kelayakan air minum\n• Suhu operasi maksimum\n• Jumlah batang per bundle";
+  if (index === 0)
+    return "Fakta terverifikasi: identitas, ukuran, tekanan nominal, material, dan aplikasi.\nTingkat kepercayaan keseluruhan: Sedang–Tinggi.\nCatatan: SKU telah dikonfirmasi manual.";
+  if (index === 4)
+    return "• Material: uPVC — Sumber: TDS Rev. 3, hlm. 2\n• Diameter luar: 110 mm — Sumber: TDS Rev. 3, hlm. 3\n• Tekanan nominal: 10 bar — Sumber: TDS Rev. 3, hlm. 3\n• Standar: ISO 1452 — Sumber: TDS Rev. 3, hlm. 4";
+  return `${section} untuk AquaFlow PVC Pressure Pipe PN10.\n\nKonten ini merupakan saran terstruktur untuk validasi manusia. Periksa seluruh klaim terhadap sumber sebelum persetujuan.`;
+});
+
+function ReviewPage({
+  go,
+  approved,
+  setApproved,
+}: {
+  go: (page: Page) => void;
+  approved: boolean;
+  setApproved: (value: boolean) => void;
+}) {
+  const [selected, setSelected] = useState(0);
+  const [contents, setContents] = useState(sampleContents);
+  const [navOpen, setNavOpen] = useState(true);
+  const [confirmed, setConfirmed] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const statuses = sections.map((_, index) =>
+    index === 8 ? "missing" : [3, 12, 20, 27, 33].includes(index) ? "review" : "complete",
+  );
+  const completion = statuses.filter((status) => status === "complete").length;
+  const updateContent = (value: string) =>
+    setContents(contents.map((content, index) => (index === selected ? value : content)));
+  const approve = () => {
+    setApproved(true);
+    go("download");
+  };
+  return (
+    <>
+      <PageHeading
+        title="Review Dokumen PK"
+        description="Tinjau seluruh 37 bagian dalam urutan template resmi sebelum persetujuan."
+        action={
+          <div className="step-pill">
+            <span>LANGKAH 4 DARI 5</span>
+            <b>Review 37 Bagian</b>
+          </div>
+        }
+      />
+      <WorkflowBar active={3} />
+      <div className="review-warning">
+        <Icon name="warning" />
+        <div>
+          <strong>Human validation wajib dilakukan</strong>
+          <p>
+            Konten bertanda “Saran” belum merupakan fakta terverifikasi. Periksa sumber, klaim, dan
+            data kosong sebelum menyetujui dokumen.
+          </p>
+        </div>
+      </div>
+      <div className="review-meta">
+        <div>
+          <span className="doc-icon">
+            <Icon name="file" />
+          </span>
+          <div>
+            <span>PRODUCT KNOWLEDGE · TEMPLATE V3.7</span>
+            <h2>PK AquaFlow PVC Pressure Pipe PN10</h2>
+            <p>
+              AquaFlow <i /> AFP-PVC-110-PN10 <i /> Versi 1.2
+            </p>
+          </div>
+        </div>
+        <div className="meta-badges">
+          <Badge tone="warning">Perlu validasi</Badge>
+          <Badge tone="neutral">{completion}/37 lengkap</Badge>
+        </div>
+      </div>
+      <div className={`section-review ${navOpen ? "" : "nav-collapsed"}`}>
+        <Card className="section-nav">
+          <div className="section-nav-head">
+            <div>
+              <h2>Struktur Dokumen</h2>
+              <p>37 bagian · urutan terkunci</p>
+            </div>
+            <button onClick={() => setNavOpen(false)}>×</button>
+          </div>
+          <div className="section-filter">
+            <Icon name="search" size={15} />
+            <span>Cari bagian…</span>
+          </div>
+          <div className="section-list">
+            {sections.map((section, index) => (
+              <button
+                className={selected === index ? "active" : ""}
+                onClick={() => setSelected(index)}
+                key={section}
+              >
+                <span>{index + 1}</span>
+                <div>
+                  <strong>{section}</strong>
+                  <small className={statuses[index]}>
+                    {statuses[index] === "complete"
+                      ? "Lengkap"
+                      : statuses[index] === "missing"
+                        ? "Data kosong"
+                        : "Perlu validasi"}
+                  </small>
+                </div>
+              </button>
+            ))}
+          </div>
+        </Card>
+        {!navOpen && (
+          <button className="open-section-nav" onClick={() => setNavOpen(true)}>
+            <Icon name="library" /> Bagian
+          </button>
+        )}
+        <Card className="section-editor">
+          <div className="editor-section-head">
+            <div>
+              <span>BAGIAN {selected + 1} DARI 37</span>
+              <h2>{sections[selected]}</h2>
+            </div>
+            <div>
+              <Badge
+                tone={
+                  statuses[selected] === "complete"
+                    ? "success"
+                    : statuses[selected] === "missing"
+                      ? "danger"
+                      : "warning"
+                }
+              >
+                {statuses[selected] === "complete"
+                  ? "Lengkap"
+                  : statuses[selected] === "missing"
+                    ? "Informasi hilang"
+                    : "Perlu validasi"}
+              </Badge>
+              <Button variant="secondary" icon="edit">
+                Edit
+              </Button>
+            </div>
+          </div>
+          {selected === 8 && (
+            <div className="inline-warning">
+              <Icon name="warning" />
+              <div>
+                <strong>Informasi belum tersedia</strong>
+                <p>
+                  Jangan mengisi data dengan asumsi. Pertahankan label BELUM DIKETAHUI sampai sumber
+                  resmi tersedia.
+                </p>
+              </div>
+            </div>
+          )}
+          <div className="content-labels">
+            <Badge tone="success">Fakta + sumber</Badge>
+            <Badge tone="info">Saran terstruktur</Badge>
+          </div>
+          <textarea
+            value={contents[selected]}
+            onChange={(event) => updateContent(event.target.value)}
+          />
+          <div className="source-strip">
+            <Icon name="file" size={15} />
+            <div>
+              <strong>Referensi bagian</strong>
+              <span>
+                AquaFlow Technical Data Sheet Rev. 3 · Fact Sheet bagian{" "}
+                {Math.min(selected + 1, 10)}
+              </span>
+            </div>
+            <Badge tone="info">Confidence: {selected === 8 ? "Rendah" : "Tinggi"}</Badge>
+          </div>
+          <div className="section-pager">
+            <Button
+              variant="secondary"
+              disabled={selected === 0}
+              onClick={() => setSelected(selected - 1)}
+            >
+              Bagian sebelumnya
+            </Button>
+            <span>{selected + 1} / 37</span>
+            <Button
+              variant="secondary"
+              disabled={selected === 36}
+              onClick={() => setSelected(selected + 1)}
+            >
+              Bagian berikutnya
+            </Button>
+          </div>
+        </Card>
+        <aside className="review-panel">
+          <Card>
+            <div className="completion-head">
+              <div>
+                <h2>Kelengkapan dokumen</h2>
+                <p>Status seluruh bagian.</p>
+              </div>
+              <strong>{completion}/37</strong>
+            </div>
+            <div className="progress">
+              <i className="review-progress" />
+            </div>
+            <div className="review-counts">
+              <span>
+                <i className="complete" />
+                {completion} lengkap
+              </span>
+              <span>
+                <i className="review" />5 perlu validasi
+              </span>
+              <span>
+                <i className="missing" />1 data kosong
+              </span>
+            </div>
+          </Card>
+          <Card>
+            <h2>Checklist approval</h2>
+            <div className="approval-checks">
+              <p>
+                <Icon name="check" />
+                Urutan 37 bagian terkunci
+              </p>
+              <p>
+                <Icon name="check" />
+                Harga & stok merujuk ERP
+              </p>
+              <p>
+                <Icon name="check" />
+                Data tidak diketahui ditandai
+              </p>
+            </div>
+            <label className="approval-confirm">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(event) => setConfirmed(event.target.checked)}
+              />
+              <span>
+                <Icon name="check" size={13} />
+              </span>
+              <b>Saya telah memvalidasi isi dokumen secara manual.</b>
+            </label>
+          </Card>
+          <Button variant="secondary" icon="save" onClick={() => setSaved(true)}>
+            {saved ? "Perubahan Tersimpan" : "Simpan Perubahan"}
+          </Button>
+          <Button icon="check" disabled={!confirmed || approved} onClick={approve}>
+            {approved ? "Sudah Disetujui" : "Setujui Dokumen PK"}
+          </Button>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+function DownloadPage({ go }: { go: (page: Page) => void }) {
+  const [downloaded, setDownloaded] = useState(false);
+  return (
+    <>
+      <PageHeading
+        title="Dokumen PK Siap"
+        description="Dokumen telah melewati validasi dan persetujuan manusia."
+        action={
+          <div className="step-pill">
+            <span>LANGKAH 5 DARI 5</span>
+            <b>Setujui & Unduh</b>
+          </div>
+        }
+      />
+      <WorkflowBar active={4} />
+      <Card className="download-card">
+        <div className="approval-seal">
+          <Icon name="check" size={28} />
+        </div>
+        <Badge tone="success">DISETUJUI</Badge>
+        <h2>Product Knowledge berhasil disetujui</h2>
+        <p>Metadata dan struktur output telah disiapkan mengikuti template tetap 37 bagian.</p>
+        <div className="document-summary">
+          <span className="docx-tile">
+            <Icon name="file" />
+          </span>
+          <div>
+            <span>NAMA DOKUMEN</span>
+            <strong>PK_AquaFlow_PVC_Pressure_Pipe_PN10_v1.2.docx</strong>
+            <small>Format output yang dituju: Microsoft Word Document</small>
+          </div>
+          <Badge tone="success">Approved</Badge>
+        </div>
+        <div className="download-meta">
+          <div>
+            <span>Nama produk</span>
+            <b>AquaFlow PVC Pressure Pipe PN10</b>
+          </div>
+          <div>
+            <span>Versi</span>
+            <b>1.2</b>
+          </div>
+          <div>
+            <span>Status</span>
+            <b>Disetujui</b>
+          </div>
+          <div>
+            <span>Disetujui oleh</span>
+            <b>Alex Morgan · 18 Jun 2025</b>
+          </div>
+        </div>
+        <div className="download-actions">
+          <Button variant="secondary" onClick={() => go("review")}>
+            Kembali ke Review
+          </Button>
+          <Button icon="download" onClick={() => setDownloaded(true)}>
+            Unduh PK Document
+          </Button>
+        </div>
+        {downloaded && (
+          <div className="prototype-callout">
+            <Icon name="info" />
+            <div>
+              <strong>Simulasi unduhan DOCX</strong>
+              <p>
+                Pada prototipe ini file belum benar-benar dibuat atau diunduh. Aksi ini menunjukkan
+                intended final state.
+              </p>
+            </div>
+          </div>
+        )}
+      </Card>
+      <div className="next-step download-next">
+        <div>
+          <span>TERSIMPAN DI PK LIBRARY</span>
+          <h3>Dokumen tersedia untuk dilihat dan dilacak</h3>
+          <p>Status approval dan versinya tercatat pada riwayat prototipe.</p>
+        </div>
+        <Button variant="secondary" icon="library" onClick={() => go("library")}>
+          Buka PK Library
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function DocumentTable({
   rows,
   go,
-  showCreated = false,
+  compact = false,
 }: {
-  rows: typeof libraryRows;
-  go: (p: Page) => void;
-  showCreated?: boolean;
+  rows: typeof documents;
+  go: (page: Page) => void;
+  compact?: boolean;
 }) {
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Product name</th>
-            <th>Category</th>
-            {showCreated && <th>Created date</th>}
-            <th>Last updated</th>
-            <th>Status</th>
-            <th className="align-right">Action</th>
+            <th>Produk</th>
+            {!compact && <th>Tanggal Upload</th>}
+            <th>Status Proses</th>
+            <th>Validasi</th>
+            {!compact && <th>Versi</th>}
+            <th className="align-right">Aksi</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.name}>
+          {rows.map((row) => (
+            <tr key={row.name}>
               <td>
                 <div className="product-cell">
                   <span>
                     <Icon name="file" size={17} />
                   </span>
-                  <strong>{r.name}</strong>
+                  <div>
+                    <strong>{row.product}</strong>
+                    <small>{row.name}</small>
+                  </div>
                 </div>
               </td>
+              {!compact && <td>{row.uploaded}</td>}
               <td>
-                <span className="category">{r.category}</span>
+                <Badge
+                  tone={
+                    row.status === "Disetujui"
+                      ? "success"
+                      : row.status === "Validasi Data"
+                        ? "danger"
+                        : "warning"
+                  }
+                >
+                  {row.status}
+                </Badge>
+                {row.progress < 100 && (
+                  <div className="row-progress">
+                    <i className={`width-${row.progress}`} />
+                  </div>
+                )}
               </td>
-              {showCreated && <td>{r.created}</td>}
-              <td>{r.updated}</td>
-              <td>
-                <Badge status={r.status} />
-              </td>
+              <td>{row.validation}</td>
+              {!compact && <td>{row.version}</td>}
               <td className="align-right">
-                <button className="row-action" onClick={() => go("review")}>
-                  {r.status === "Completed" ? "View" : "Edit"} <Icon name="chevron" size={14} />
+                <button
+                  className="row-action"
+                  onClick={() =>
+                    go(
+                      row.status === "Disetujui"
+                        ? "download"
+                        : row.status === "Validasi Data"
+                          ? "validation"
+                          : "review",
+                    )
+                  }
+                >
+                  {row.status === "Disetujui" ? "Lihat" : "Lanjutkan"}{" "}
+                  <Icon name="chevron" size={14} />
                 </button>
               </td>
             </tr>
@@ -506,577 +1311,26 @@ function DataTable({
   );
 }
 
-function CreatePage({
-  go,
-  product,
-  setProduct,
-}: {
-  go: (p: Page) => void;
-  product: typeof productDefaults;
-  setProduct: (p: typeof productDefaults) => void;
-}) {
-  const update = (key: keyof typeof productDefaults, value: string) =>
-    setProduct({ ...product, [key]: value });
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    go("generator");
-  };
-  return (
-    <>
-      <PageHeading
-        title="Create New Product Knowledge"
-        description="Add accurate product information to prepare a structured AI prompt."
-        action={
-          <div className="step-pill">
-            <span>Step 1 of 3</span>
-            <b>Product information</b>
-          </div>
-        }
-      />
-      <div className="notice">
-        <Icon name="info" />
-        <div>
-          <strong>Start with verified product information</strong>
-          <p>
-            Complete as many fields as possible. The information below will be organized into a
-            prompt—no data is sent to an AI service.
-          </p>
-        </div>
-      </div>
-      <form onSubmit={submit}>
-        <FormSection
-          number="01"
-          title="Basic information"
-          description="Identify the product and how it should be classified."
-        >
-          <div className="form-grid">
-            <Field label="Product Name" required>
-              <input
-                value={product.name}
-                onChange={(e) => update("name", e.target.value)}
-                placeholder="e.g. BuildPro Portland Cement Type I"
-              />
-            </Field>
-            <Field label="Product Category" required>
-              <select value={product.category} onChange={(e) => update("category", e.target.value)}>
-                <option>Cement</option>
-                <option>Ceramic</option>
-                <option>Pipe</option>
-                <option>Other</option>
-              </select>
-            </Field>
-            <Field label="Brand" helper="Use the customer-facing brand name.">
-              <input
-                value={product.brand}
-                onChange={(e) => update("brand", e.target.value)}
-                placeholder="e.g. BuildPro"
-              />
-            </Field>
-            <Field label="Product Code / SKU">
-              <input
-                value={product.sku}
-                onChange={(e) => update("sku", e.target.value)}
-                placeholder="e.g. BP-PC-001"
-              />
-            </Field>
-          </div>
-        </FormSection>
-        <FormSection
-          number="02"
-          title="Product specifications"
-          description="Document measurable and technical product details."
-        >
-          <div className="form-grid">
-            <Field label="Material">
-              <input
-                value={product.material}
-                onChange={(e) => update("material", e.target.value)}
-                placeholder="Main material or composition"
-              />
-            </Field>
-            <Field label="Dimensions">
-              <input
-                value={product.dimensions}
-                onChange={(e) => update("dimensions", e.target.value)}
-                placeholder="Length × width × height"
-              />
-            </Field>
-            <Field label="Color">
-              <input
-                value={product.color}
-                onChange={(e) => update("color", e.target.value)}
-                placeholder="Available color or finish"
-              />
-            </Field>
-            <Field label="Weight">
-              <input
-                value={product.weight}
-                onChange={(e) => update("weight", e.target.value)}
-                placeholder="Weight and unit"
-              />
-            </Field>
-            <Field
-              label="Technical Specifications"
-              helper="Include standards, ratings, tolerances, or performance data."
-            >
-              <textarea
-                value={product.specs}
-                onChange={(e) => update("specs", e.target.value)}
-                placeholder="Add each specification on a new line"
-                rows={4}
-              />
-            </Field>
-          </div>
-        </FormSection>
-        <FormSection
-          number="03"
-          title="Product description"
-          description="Explain what the product does, where it is used, and why it matters."
-        >
-          <div className="form-grid">
-            <Field label="Product Function">
-              <textarea
-                value={product.function}
-                onChange={(e) => update("function", e.target.value)}
-                placeholder="What does this product do?"
-                rows={3}
-              />
-            </Field>
-            <Field label="Product Benefits">
-              <textarea
-                value={product.benefits}
-                onChange={(e) => update("benefits", e.target.value)}
-                placeholder="List the key customer benefits"
-                rows={3}
-              />
-            </Field>
-            <Field label="Product Applications">
-              <textarea
-                value={product.applications}
-                onChange={(e) => update("applications", e.target.value)}
-                placeholder="Where and how is it typically used?"
-                rows={3}
-              />
-            </Field>
-            <Field label="Additional Notes">
-              <textarea
-                value={product.notes}
-                onChange={(e) => update("notes", e.target.value)}
-                placeholder="Safety, storage, or handling notes"
-                rows={3}
-              />
-            </Field>
-            <Field
-              label="Product Information Source"
-              required
-              helper="Cite a technical data sheet, catalog, or other verified source."
-            >
-              <input
-                value={product.source}
-                onChange={(e) => update("source", e.target.value)}
-                placeholder="e.g. Technical Data Sheet, Rev. 2"
-              />
-            </Field>
-          </div>
-        </FormSection>
-        <div className="form-actions">
-          <Button variant="secondary" icon="save">
-            Save as Draft
-          </Button>
-          <Button type="submit" icon="sparkles">
-            Generate Prompt <Icon name="arrow" size={16} />
-          </Button>
-        </div>
-      </form>
-    </>
-  );
-}
-
-function FormSection({
-  number,
-  title,
-  description,
-  children,
-}: {
-  number: string;
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <Card className="form-section">
-      <div className="section-heading">
-        <span>{number}</span>
-        <div>
-          <h2>{title}</h2>
-          <p>{description}</p>
-        </div>
-      </div>
-      {children}
-    </Card>
-  );
-}
-
-function PromptGenerator({
-  go,
-  product,
-}: {
-  go: (p: Page) => void;
-  product: typeof productDefaults;
-}) {
-  const makePrompt =
-    () => `You are a product knowledge specialist. Create a clear, factual Product Knowledge document using only the verified information provided below. Do not invent missing claims, certifications, or performance data.
-
-PRODUCT IDENTITY
-Product: ${product.name}
-Category: ${product.category}
-Brand: ${product.brand}
-SKU: ${product.sku}
-
-SPECIFICATIONS
-Material: ${product.material}
-Dimensions: ${product.dimensions}
-Color: ${product.color}
-Weight: ${product.weight}
-Technical details:
-${product.specs}
-
-PRODUCT CONTEXT
-Function: ${product.function}
-Benefits: ${product.benefits}
-Applications: ${product.applications}
-Additional notes: ${product.notes}
-Source: ${product.source}
-
-OUTPUT REQUIREMENTS
-Use these headings: Product Overview, Key Features, Technical Specifications, Benefits, Applications, Handling Guidance, and Source. Use concise professional language. Flag any unclear or missing information for human review.`;
-  const [prompt, setPrompt] = useState(makePrompt);
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard?.writeText(prompt);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-  return (
-    <>
-      <PageHeading
-        title="Prompt Generator"
-        description="Review the structured prompt, then copy it to your preferred AI assistant."
-        action={
-          <div className="step-pill">
-            <span>Step 2 of 3</span>
-            <b>Generate prompt</b>
-          </div>
-        }
-      />
-      <div className="notice blue">
-        <Icon name="info" />
-        <div>
-          <strong>Manual AI workflow</strong>
-          <p>
-            Review product information before using the generated prompt with an AI assistant. PK
-            Studio is not connected to Gemini or any other AI service.
-          </p>
-        </div>
-      </div>
-      <div className="generator-grid">
-        <div className="generator-side">
-          <Card>
-            <div className="card-header compact">
-              <div>
-                <h2>Product summary</h2>
-                <p>Source information used in this prompt.</p>
-              </div>
-              <button className="icon-button" onClick={() => go("create")}>
-                <Icon name="edit" size={16} />
-              </button>
-            </div>
-            <div className="summary-list">
-              {[
-                ["Product", product.name],
-                ["Category", product.category],
-                ["Brand", product.brand],
-                ["SKU", product.sku],
-                ["Source", product.source],
-              ].map(([k, v]) => (
-                <div key={k}>
-                  <span>{k}</span>
-                  <strong>{v}</strong>
-                </div>
-              ))}
-            </div>
-          </Card>
-          <Card>
-            <h2>Selected template</h2>
-            <div className="template-selected">
-              <span>
-                <Icon name="sparkles" />
-              </span>
-              <div>
-                <strong>{product.category} Product Knowledge</strong>
-                <p>Standard structured template</p>
-              </div>
-              <Icon name="check" className="selected-check" />
-            </div>
-            <button className="text-button">
-              Change template <Icon name="chevron" size={14} />
-            </button>
-          </Card>
-          <div className="mini-note">
-            <Icon name="info" size={17} />
-            <p>
-              Generated prompts organize your input; they do not verify whether product facts are
-              accurate.
-            </p>
-          </div>
-        </div>
-        <Card className="prompt-card">
-          <div className="card-header compact">
-            <div>
-              <h2>Structured AI prompt</h2>
-              <p>Edit the prompt if you need to add context or instructions.</p>
-            </div>
-            <span className="word-count">{prompt.length.toLocaleString()} characters</span>
-          </div>
-          <textarea
-            className="prompt-area"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-          <div className="prompt-actions">
-            <Button variant="secondary" icon="refresh" onClick={() => setPrompt(makePrompt())}>
-              Regenerate Prompt
-            </Button>
-            <Button icon={copied ? "check" : "copy"} onClick={copy}>
-              {copied ? "Copied!" : "Copy Prompt"}
-            </Button>
-          </div>
-        </Card>
-      </div>
-      <div className="next-step">
-        <div>
-          <span>Next step</span>
-          <h3>Use the prompt, then return for human review</h3>
-          <p>
-            Paste this prompt into your AI assistant, copy the generated response, and continue to
-            the review workspace.
-          </p>
-        </div>
-        <Button icon="arrow" onClick={() => go("review")}>
-          Continue to PK Review
-        </Button>
-      </div>
-    </>
-  );
-}
-
-function ReviewPage({ go }: { go: (p: Page) => void }) {
-  const [status, setStatus] = useState("Draft");
-  const [content, setContent] = useState(`# AquaFlow PVC Pressure Pipe PN10
-
-## Product Overview
-AquaFlow PVC Pressure Pipe PN10 is a lightweight uPVC piping solution designed to convey potable water and pressurized fluids in residential, commercial, agricultural, and selected industrial systems.
-
-## Key Features
-• Corrosion-resistant unplasticized PVC construction
-• Smooth internal surface supports efficient fluid flow
-• Solvent cement socket connection
-• Supplied in 6-meter lengths
-
-## Technical Specifications
-• Outside diameter: 110 mm
-• Wall thickness: 4.2 mm
-• Nominal pressure: 10 bar
-• Product standard: ISO 1452
-• Approximate weight: 8.7 kg per length
-
-## Benefits and Applications
-The product is lightweight, low maintenance, and suitable for water distribution, irrigation networks, building services, and compatible industrial process lines.
-
-## Handling Guidance
-Store pipes horizontally under cover. Use compatible fittings and follow applicable local installation requirements.`);
-  const checks = [
-    "Product identity available",
-    "Specifications included",
-    "Product description included",
-    "Product applications included",
-    "Source information provided",
-  ];
-  const [checked, setChecked] = useState([true, true, true, true, false]);
-  return (
-    <>
-      <PageHeading
-        title="Product Knowledge Review"
-        description="Review, edit, and validate generated information before it enters the PK Library."
-        action={
-          <div className="step-pill">
-            <span>Step 3 of 3</span>
-            <b>Human review</b>
-          </div>
-        }
-      />
-      <div className="review-warning">
-        <Icon name="review" />
-        <div>
-          <strong>Human review is required</strong>
-          <p>
-            AI-generated information may be incomplete or inaccurate. Verify all claims against the
-            cited source before marking this document ready for approval.
-          </p>
-        </div>
-      </div>
-      <div className="review-meta">
-        <div>
-          <span className="doc-icon">
-            <Icon name="file" />
-          </span>
-          <div>
-            <span>PRODUCT KNOWLEDGE</span>
-            <h2>AquaFlow PVC Pressure Pipe PN10</h2>
-            <p>
-              Pipe <i /> AFP-PVC-110-PN10 <i /> Last saved 8 minutes ago
-            </p>
-          </div>
-        </div>
-        <Badge status={status} />
-      </div>
-      <div className="review-grid">
-        <Card className="editor-card">
-          <div className="editor-toolbar">
-            <select>
-              <option>Paragraph</option>
-              <option>Heading 2</option>
-            </select>
-            <span />
-            <button>
-              <b>B</b>
-            </button>
-            <button>
-              <i>I</i>
-            </button>
-            <button>• List</button>
-            <button>1. List</button>
-            <span />
-            <button>↶</button>
-            <button>↷</button>
-          </div>
-          <textarea value={content} onChange={(e) => setContent(e.target.value)} />
-          <div className="editor-footer">
-            <span>1,247 words</span>
-            <span>Last edited by you</span>
-          </div>
-        </Card>
-        <aside className="review-side">
-          <Card>
-            <div className="completion-head">
-              <div>
-                <h2>Completeness check</h2>
-                <p>Confirm every required section.</p>
-              </div>
-              <strong>{checked.filter(Boolean).length}/5</strong>
-            </div>
-            <div className="progress">
-              <i style={{ width: `${checked.filter(Boolean).length * 20}%` }} />
-            </div>
-            <div className="check-list">
-              {checks.map((c, i) => (
-                <label key={c}>
-                  <input
-                    type="checkbox"
-                    checked={checked[i]}
-                    onChange={() => setChecked(checked.map((x, n) => (n === i ? !x : x)))}
-                  />
-                  <span>
-                    <Icon name="check" size={14} />
-                  </span>
-                  {c}
-                </label>
-              ))}
-            </div>
-          </Card>
-          <Card>
-            <h2>Review status</h2>
-            <p className="muted">Set the document's current review state.</p>
-            <div className="status-options">
-              {["Draft", "Needs Revision", "Ready for Approval"].map((s) => (
-                <label className={status === s ? "selected" : ""} key={s}>
-                  <input
-                    type="radio"
-                    name="status"
-                    checked={status === s}
-                    onChange={() => setStatus(s)}
-                  />
-                  <span />
-                  <div>
-                    <strong>{s}</strong>
-                    <small>
-                      {s === "Draft"
-                        ? "Work is still in progress"
-                        : s === "Needs Revision"
-                          ? "Changes are required"
-                          : "All information is verified"}
-                    </small>
-                  </div>
-                </label>
-              ))}
-            </div>
-          </Card>
-          <Card className="source-card">
-            <h2>Source information</h2>
-            <p>
-              AquaFlow Technical Data Sheet
-              <br />
-              AFP-PVC-PN10, Rev. 3 (2025)
-            </p>
-            <button>
-              <Icon name="external" size={15} /> View source reference
-            </button>
-          </Card>
-        </aside>
-      </div>
-      <div className="sticky-actions">
-        <Button variant="secondary" icon="save">
-          Save Changes
-        </Button>
-        <div>
-          <Button variant="danger" onClick={() => setStatus("Needs Revision")}>
-            Mark as Needs Revision
-          </Button>
-          <Button
-            icon="check"
-            onClick={() => setStatus("Ready for Approval")}
-            disabled={!checked.every(Boolean)}
-          >
-            Mark as Ready for Approval
-          </Button>
-        </div>
-      </div>
-    </>
-  );
-}
-
-function LibraryPage({ go }: { go: (p: Page) => void }) {
+function LibraryPage({ go }: { go: (page: Page) => void }) {
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("All categories");
-  const [status, setStatus] = useState("All statuses");
+  const [status, setStatus] = useState("Semua status");
   const rows = useMemo(
     () =>
-      libraryRows.filter(
-        (r) =>
-          r.name.toLowerCase().includes(search.toLowerCase()) &&
-          (category === "All categories" || r.category === category) &&
-          (status === "All statuses" || r.status === status),
+      documents.filter(
+        (row) =>
+          row.product.toLowerCase().includes(search.toLowerCase()) &&
+          (status === "Semua status" || row.status === status),
       ),
-    [search, category, status],
+    [search, status],
   );
   return (
     <>
       <PageHeading
         title="PK Library"
-        description="Find, review, and manage all Product Knowledge documents."
+        description="Temukan dokumen PK yang telah dibuat, divalidasi, dan disetujui."
         action={
-          <Button icon="plus" onClick={() => go("create")}>
-            Create New PK
+          <Button icon="plus" onClick={() => go("upload")}>
+            Buat PK Baru
           </Button>
         }
       />
@@ -1085,165 +1339,189 @@ function LibraryPage({ go }: { go: (p: Page) => void }) {
           <label className="search">
             <Icon name="search" />
             <input
-              placeholder="Search by product name, code, or brand..."
+              placeholder="Cari nama produk…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) => setSearch(event.target.value)}
             />
-            <kbd>⌘ K</kbd>
           </label>
           <div className="select-wrap">
             <Icon name="filter" size={16} />
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option>All categories</option>
-              <option>Cement</option>
-              <option>Ceramic</option>
-              <option>Pipe</option>
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option>Semua status</option>
+              <option>Disetujui</option>
+              <option>Menunggu Approval</option>
+              <option>Validasi Data</option>
+              <option>Draft Review</option>
             </select>
           </div>
           <div className="select-wrap">
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option>All statuses</option>
-              <option>Draft</option>
-              <option>Pending Review</option>
-              <option>Needs Revision</option>
-              <option>Completed</option>
+            <Icon name="calendar" size={15} />
+            <select>
+              <option>Semua tanggal</option>
+              <option>7 hari terakhir</option>
+              <option>30 hari terakhir</option>
             </select>
           </div>
         </div>
         <div className="results-bar">
           <span>
-            <b>{rows.length}</b> product knowledge documents
+            <b>{rows.length}</b> dokumen product knowledge
           </span>
-          <button>
-            Last updated <Icon name="chevron" size={14} />
-          </button>
+          <span>Diurutkan: Terbaru</span>
         </div>
-        <DataTable rows={rows as typeof libraryRows} go={go} showCreated />
-        <div className="pagination">
+        <DocumentTable rows={rows} go={go} />
+      </Card>
+    </>
+  );
+}
+
+function HistoryPage({ go }: { go: (page: Page) => void }) {
+  return (
+    <>
+      <PageHeading
+        title="Riwayat Generasi"
+        description="Pantau upload, progres generasi, validasi, dan approval setiap dokumen."
+      />
+      <div className="history-stats">
+        <Card>
           <span>
-            Showing 1–{rows.length} of {rows.length}
+            <Icon name="upload" />
           </span>
           <div>
-            <button disabled>Previous</button>
-            <button className="active">1</button>
-            <button>2</button>
-            <button>3</button>
-            <button>Next</button>
+            <b>24</b>
+            <small>Upload bulan ini</small>
+          </div>
+        </Card>
+        <Card>
+          <span>
+            <Icon name="clock" />
+          </span>
+          <div>
+            <b>3</b>
+            <small>Proses belum selesai</small>
+          </div>
+        </Card>
+        <Card>
+          <span>
+            <Icon name="review" />
+          </span>
+          <div>
+            <b>5</b>
+            <small>Menunggu approval</small>
+          </div>
+        </Card>
+      </div>
+      <Card className="library-card">
+        <div className="filters">
+          <label className="search">
+            <Icon name="search" />
+            <input placeholder="Cari nama produk…" />
+          </label>
+          <div className="select-wrap">
+            <Icon name="filter" size={16} />
+            <select>
+              <option>Semua status</option>
+              <option>Selesai</option>
+              <option>Dalam proses</option>
+            </select>
+          </div>
+          <div className="select-wrap">
+            <Icon name="calendar" size={15} />
+            <select>
+              <option>30 hari terakhir</option>
+              <option>7 hari terakhir</option>
+            </select>
           </div>
         </div>
+        <DocumentTable rows={documents} go={go} />
       </Card>
     </>
   );
 }
 
 function TemplatesPage() {
-  const [showNew, setShowNew] = useState(false);
+  const [replaced, setReplaced] = useState(false);
   return (
     <>
       <PageHeading
-        title="Prompt Templates"
-        description="Manage reusable prompt structures for consistent Product Knowledge."
+        title="Template Management"
+        description="Kelola template PK sistem yang digunakan oleh seluruh pengguna."
         action={
-          <Button icon="plus" onClick={() => setShowNew(true)}>
-            Create New Template
-          </Button>
+          <Badge tone="danger">
+            <Icon name="lock" size={12} /> ADMIN ONLY
+          </Badge>
         }
       />
-      <div className="notice">
-        <Icon name="sparkles" />
+      <div className="admin-notice">
+        <Icon name="lock" />
         <div>
-          <strong>Templates create consistency</strong>
+          <strong>Akses khusus administrator</strong>
           <p>
-            Templates define how product information is structured for an AI assistant. You can
-            review and edit every generated prompt before using it.
+            Pengguna reguler tidak dapat membuka halaman ini, mengganti template, atau mengubah nama
+            dan urutan 37 bagian.
           </p>
         </div>
       </div>
-      <div className="template-grid">
-        {templates.map((t) => (
-          <Card className="template-card" key={t.name}>
-            <div className={`template-icon ${t.category.toLowerCase()}`}>
-              <Icon
-                name={
-                  t.category === "Pipe" ? "settings" : t.category === "Ceramic" ? "grid" : "file"
-                }
-              />
-            </div>
-            <button className="more">
-              <Icon name="more" />
-            </button>
-            <span className="category">{t.category}</span>
-            <h2>{t.name}</h2>
-            <p>{t.desc}</p>
-            <div className="template-footer">
-              <small>Updated {t.updated}</small>
-              <Button variant="secondary" icon="edit">
-                Edit Template
-              </Button>
-            </div>
-          </Card>
-        ))}
-        <button className="new-template-card" onClick={() => setShowNew(true)}>
+      <Card className="template-management">
+        <div className="template-main-info">
           <span>
-            <Icon name="plus" />
-          </span>
-          <strong>Create a new template</strong>
-          <p>Build a reusable structure for another product category.</p>
-        </button>
-      </div>
-      <Card className="template-guide">
-        <div>
-          <span>
-            <Icon name="info" />
+            <Icon name="file" size={24} />
           </span>
           <div>
-            <h2>Template best practices</h2>
+            <small>TEMPLATE PK AKTIF</small>
+            <h2>TEMPLATE-2-PK-37-BAGIAN</h2>
+            <p>Struktur standar Enterprise Product Knowledge untuk semua generasi PK.</p>
+          </div>
+          <Badge tone="success">Aktif</Badge>
+        </div>
+        <div className="template-metadata">
+          <div>
+            <span>Versi template</span>
+            <b>3.7</b>
+          </div>
+          <div>
+            <span>Jumlah bagian</span>
+            <b>37 (terkunci)</b>
+          </div>
+          <div>
+            <span>Terakhir diperbarui</span>
+            <b>{replaced ? "Baru saja" : "12 Juni 2025"}</b>
+          </div>
+          <div>
+            <span>Diperbarui oleh</span>
+            <b>System Administrator</b>
+          </div>
+        </div>
+        <div className="template-actions">
+          <div>
+            <strong>Ganti file template</strong>
             <p>
-              Use clear instructions, request source citations, and explicitly tell the AI assistant
-              not to invent missing product details.
+              Tindakan ini akan memengaruhi generasi PK berikutnya. Struktur 37 bagian wajib
+              dipertahankan.
             </p>
           </div>
+          <Button variant="secondary" icon="upload" onClick={() => setReplaced(true)}>
+            {replaced ? "Template Diganti (Simulasi)" : "Upload / Replace Template"}
+          </Button>
         </div>
-        <button>
-          Read prompt guidelines <Icon name="arrow" size={15} />
-        </button>
       </Card>
-      {showNew && (
-        <div className="modal-backdrop" onClick={() => setShowNew(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="card-header">
-              <div>
-                <h2>Create new template</h2>
-                <p>Set up a reusable prompt structure.</p>
-              </div>
-              <button className="icon-button" onClick={() => setShowNew(false)}>
-                ×
-              </button>
-            </div>
-            <Field label="Template Name">
-              <input placeholder="e.g. Insulation Product Knowledge" />
-            </Field>
-            <Field label="Product Category">
-              <select>
-                <option>Select a category</option>
-                <option>Cement</option>
-                <option>Ceramic</option>
-                <option>Pipe</option>
-                <option>Other</option>
-              </select>
-            </Field>
-            <Field label="Description">
-              <textarea rows={3} placeholder="Describe when this template should be used." />
-            </Field>
-            <div className="form-actions">
-              <Button variant="secondary" onClick={() => setShowNew(false)}>
-                Cancel
-              </Button>
-              <Button onClick={() => setShowNew(false)}>Create Template</Button>
-            </div>
+      <Card className="locked-sections">
+        <div className="card-header">
+          <div>
+            <h2>Struktur 37 bagian</h2>
+            <p>Nama dan urutan bagian bersifat read-only untuk menjaga konsistensi output.</p>
           </div>
+          <Icon name="lock" />
         </div>
-      )}
+        <div>
+          {sections.map((section, index) => (
+            <span key={section}>
+              <b>{index + 1}</b>
+              {section}
+            </span>
+          ))}
+        </div>
+      </Card>
     </>
   );
 }
@@ -1252,8 +1530,8 @@ function SettingsPage() {
   return (
     <>
       <PageHeading
-        title="Settings"
-        description="Manage workspace preferences and future integrations."
+        title="Pengaturan"
+        description="Kelola preferensi workspace dan notifikasi prototipe."
       />
       <div className="settings-grid">
         <Card>
@@ -1262,28 +1540,26 @@ function SettingsPage() {
               <Icon name="user" />
             </span>
             <div>
-              <h2>Profile preferences</h2>
-              <p>Personalize your PK Studio experience.</p>
+              <h2>Profil pengguna</h2>
+              <p>Informasi pengguna dan peran akses.</p>
             </div>
           </div>
-          <div className="form-grid">
-            <Field label="Display name">
+          <div className="profile-fields">
+            <label>
+              Nama tampilan
               <input defaultValue="Alex Morgan" />
-            </Field>
-            <Field label="Work email">
+            </label>
+            <label>
+              Email kerja
               <input defaultValue="alex.morgan@company.com" />
-            </Field>
-            <Field label="Default product category">
-              <select>
-                <option>Ask every time</option>
-                <option>Cement</option>
-                <option>Ceramic</option>
-                <option>Pipe</option>
-              </select>
-            </Field>
+            </label>
+            <label>
+              Peran
+              <input defaultValue="Administrator" disabled />
+            </label>
           </div>
           <div className="form-actions">
-            <Button>Save Preferences</Button>
+            <Button>Simpan Preferensi</Button>
           </div>
         </Card>
         <Card>
@@ -1292,25 +1568,21 @@ function SettingsPage() {
               <Icon name="bell" />
             </span>
             <div>
-              <h2>Notifications</h2>
-              <p>Choose which workspace updates you receive.</p>
+              <h2>Notifikasi</h2>
+              <p>Pilih pembaruan yang ingin diterima.</p>
             </div>
           </div>
           {[
-            "PK assigned to me for review",
-            "Document status changes",
-            "Weekly activity summary",
-          ].map((x, i) => (
-            <label className="toggle-row" key={x}>
+            "PK ditugaskan untuk direview",
+            "Status dokumen berubah",
+            "Ringkasan aktivitas mingguan",
+          ].map((item, index) => (
+            <label className="toggle-row" key={item}>
               <div>
-                <strong>{x}</strong>
-                <p>
-                  {i === 2
-                    ? "A weekly digest of workspace activity."
-                    : "Receive an in-app notification when this happens."}
-                </p>
+                <strong>{item}</strong>
+                <p>Terima notifikasi di dalam aplikasi.</p>
               </div>
-              <input type="checkbox" defaultChecked={i < 2} />
+              <input type="checkbox" defaultChecked={index < 2} />
               <span />
             </label>
           ))}
@@ -1318,26 +1590,23 @@ function SettingsPage() {
         <Card className="integration-card">
           <div className="settings-title">
             <span>
-              <Icon name="external" />
+              <Icon name="settings" />
             </span>
             <div>
-              <h2>Integrations</h2>
-              <p>Connect external tools to your workspace.</p>
+              <h2>Kapabilitas mendatang</h2>
+              <p>Integrasi belum tersedia pada prototipe ini.</p>
             </div>
           </div>
-          <div className="integration">
-            <div className="drive-logo">G</div>
-            <div>
-              <strong>Google Drive</strong>
-              <p>Save approved Product Knowledge directly to a shared Drive folder.</p>
-            </div>
-            <span>Future feature</span>
-          </div>
-          <div className="notice subtle">
-            <Icon name="info" size={17} />
-            <p>
-              Google Drive is not currently connected. Documents remain within this UI prototype.
-            </p>
+          <div className="future-grid">
+            {["AI Generation", "Google Drive", "ERP untuk Harga & Stok", "DOCX Export"].map(
+              (item) => (
+                <div key={item}>
+                  <Icon name="lock" />
+                  <strong>{item}</strong>
+                  <Badge tone="neutral">Future</Badge>
+                </div>
+              ),
+            )}
           </div>
         </Card>
       </div>
@@ -1345,17 +1614,36 @@ function SettingsPage() {
   );
 }
 
+const navItems: { page: Page; label: string; icon: IconName; admin?: boolean }[] = [
+  { page: "dashboard", label: "Dashboard", icon: "grid" },
+  { page: "upload", label: "Buat PK Baru", icon: "plus" },
+  { page: "library", label: "PK Library", icon: "library" },
+  { page: "history", label: "Riwayat Generasi", icon: "clock" },
+  { page: "review", label: "PK Review", icon: "review" },
+  { page: "templates", label: "Template Management", icon: "lock", admin: true },
+];
+
 export default function App() {
   const [page, setPage] = useState<Page>("dashboard");
-  const [product, setProduct] = useState(productDefaults);
-  const title =
-    page === "generator"
-      ? "Prompt Generator"
-      : navItems.find((n) => n.page === page)?.label || "PK Studio";
-  const go = (p: Page) => {
-    setPage(p);
+  const [file, setFile] = useState<{ name: string; size: string } | null>({
+    name: "TEMPLATE-1-lembar-fakta_AquaFlow-PN10.docx",
+    size: "284.6 KB",
+  });
+  const [approved, setApproved] = useState(false);
+  const go = (next: Page) => {
+    setPage(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const inCreateFlow = ["upload", "validation", "generation", "review", "download"].includes(page);
+  const title =
+    navItems.find((item) => item.page === page)?.label ||
+    (page === "validation"
+      ? "Validasi Data"
+      : page === "generation"
+        ? "Generate PK"
+        : page === "download"
+          ? "Download PK"
+          : "PK Studio");
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -1365,45 +1653,48 @@ export default function App() {
           </span>
           <div>
             <strong>PK Studio</strong>
-            <small>Knowledge Assistant</small>
+            <small>Document Generator</small>
           </div>
         </button>
         <div className="nav-label">WORKSPACE</div>
         <nav>
-          {navItems.slice(0, 5).map((n) => (
+          {navItems.map((item) => (
             <button
-              key={n.page}
+              key={item.page}
               className={
-                page === n.page || (n.page === "create" && page === "generator") ? "active" : ""
+                page === item.page || (item.page === "upload" && inCreateFlow && page !== "review")
+                  ? "active"
+                  : ""
               }
-              onClick={() => go(n.page)}
+              onClick={() => go(item.page)}
             >
-              <Icon name={n.icon} />
-              <span>{n.label}</span>
-              {n.page === "review" && <b>14</b>}
+              <Icon name={item.icon} />
+              <span>{item.label}</span>
+              {item.admin && <em>Admin</em>}
+              {item.page === "review" && <b>5</b>}
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <button className={page === "settings" ? "active" : ""} onClick={() => go("settings")}>
             <Icon name="settings" />
-            <span>Settings</span>
+            <span>Pengaturan</span>
           </button>
           <div className="help-card">
             <span>
               <Icon name="info" size={17} />
             </span>
-            <strong>Need help?</strong>
-            <p>Learn how to create high-quality Product Knowledge.</p>
+            <strong>Perlu bantuan?</strong>
+            <p>Pelajari cara menyiapkan Fact Sheet berkualitas.</p>
             <button>
-              View guide <Icon name="arrow" size={13} />
+              Lihat panduan <Icon name="arrow" size={13} />
             </button>
           </div>
           <div className="sidebar-user">
             <span>AM</span>
             <div>
               <strong>Alex Morgan</strong>
-              <small>Content Specialist</small>
+              <small>Administrator</small>
             </div>
             <Icon name="more" size={18} />
           </div>
@@ -1419,7 +1710,7 @@ export default function App() {
           <div className="header-actions">
             <button className="header-search">
               <Icon name="search" size={17} />
-              <span>Search</span>
+              <span>Cari</span>
               <kbd>⌘ K</kbd>
             </button>
             <button className="notification">
@@ -1432,10 +1723,15 @@ export default function App() {
         </header>
         <main>
           {page === "dashboard" && <Dashboard go={go} />}
-          {page === "create" && <CreatePage go={go} product={product} setProduct={setProduct} />}
-          {page === "generator" && <PromptGenerator go={go} product={product} />}
+          {page === "upload" && <UploadPage go={go} file={file} setFile={setFile} />}
+          {page === "validation" && <ValidationPage go={go} />}
+          {page === "generation" && <GenerationPage go={go} />}
+          {page === "review" && (
+            <ReviewPage go={go} approved={approved} setApproved={setApproved} />
+          )}
+          {page === "download" && <DownloadPage go={go} />}
           {page === "library" && <LibraryPage go={go} />}
-          {page === "review" && <ReviewPage go={go} />}
+          {page === "history" && <HistoryPage go={go} />}
           {page === "templates" && <TemplatesPage />}
           {page === "settings" && <SettingsPage />}
         </main>
